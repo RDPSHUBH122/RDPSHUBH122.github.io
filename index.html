@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Wallet</title>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- QR Code Generation Library -->
+    <script src="https://cdn.rawgit.com/davidshimjs/qrcodejs/gh-pages/qrcode.min.js"></script>
+    <!-- QR Code Scanning Library -->
+    <script src="https://unpkg.com/html5-qrcode/minified/html5-qrcode.min.js"></script>
+    <style>
+        /* General Body Styles */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0; background-color: #f8f9fa; color: #333;
+        }
+        #app-container {
+            max-width: 450px; margin: 0 auto; background-color: #ffffff; min-height: 100vh;
+        }
+        .page { display: none; }
+        .page.active { display: block; }
+
+        /* --- Global Header --- */
+        .top-header {
+            background-color: #1e1e1e; color: white; padding: 15px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 1.2em; font-weight: 500;
+        }
+        
+        /* --- Login & Register Page Styles --- */
+        .auth-page-container { padding: 40px 25px; }
+        .auth-form h2 { text-align: center; color: #009efd; margin-bottom: 30px; font-size: 1.8em; font-weight: bold; }
+        .auth-form input { width: 100%; padding: 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 1em; box-sizing: border-box; margin-bottom: 20px; }
+        .auth-form .login-btn { background-color: #00b9f5; color: white; padding: 15px; border: none; border-radius: 8px; cursor: pointer; font-size: 1.1em; font-weight: bold; width: auto; min-width: 120px; }
+        .auth-form .switch-form { text-align: center; margin-top: 25px; font-size: 1em; }
+        .auth-form .switch-form a { color: #009efd; text-decoration: none; font-weight: bold; }
+
+        /* --- Dashboard Page Styles --- */
+        .main-content { padding: 20px; }
+        .wallet-card { background: linear-gradient(90deg, #00b9f5, #009efd); color: white; padding: 30px 25px; border-radius: 15px; margin-bottom: 25px; text-align: center; box-shadow: 0 8px 25px rgba(0, 185, 245, 0.3); }
+        .wallet-card h3 { margin: 0 0 10px 0; font-size: 1.2em; font-weight: 500; opacity: 0.9; }
+        .wallet-card .balance-amount { font-size: 3.2em; font-weight: bold; }
+        .navigation-menu { background: #fff; border-radius: 12px; padding: 10px; margin-bottom: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.07); }
+        .menu-item { display: flex; align-items: center; padding: 16px; border-radius: 10px; cursor: pointer; }
+        .menu-item .icon { color: #555; margin-right: 18px; font-size: 1.4em; width: 28px; text-align: center; }
+        .menu-item span { font-size: 1.1em; font-weight: 500; color: #333; }
+        .menu-item.active { border-left: 4px solid #00b9f5; padding-left: 12px; }
+        .menu-item.active .icon, .menu-item.active span { color: #00b9f5; font-weight: bold; }
+        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 30px; }
+        .action-button { background-color: #fff; border-radius: 16px; padding: 20px 15px; text-align: center; cursor: pointer; box-shadow: 0 5px 20px rgba(0,0,0,0.06); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .action-button .icon { font-size: 2em; color: #00b9f5; margin-bottom: 15px; }
+        .action-button span { font-size: 1.05em; font-weight: 600; color: #333; }
+        
+        /* --- Transaction History Styles --- */
+        .transactions-list { background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.07); }
+        .transactions-list h3 { font-size: 1.2em; color: #2c3e50; margin-top: 5px; margin-bottom: 15px; padding-left: 5px; }
+        .no-transactions { text-align: center; color: #7f8c8d; padding: 20px 0; font-size: 1em; }
+        .transaction-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 5px; border-bottom: 1px solid #f0f0f0; }
+        .transaction-item:last-child { border-bottom: none; }
+        .transaction-details p { margin: 0; }
+        .transaction-details .party-name { font-weight: 500; }
+        .transaction-details .date { font-size: 0.8em; color: #888; }
+        .transaction-amount { font-weight: bold; }
+        .transaction-amount.credit { color: #28a745; }
+        .transaction-amount.debit { color: #dc3545; }
+
+        #logout-btn { background-color: #f1f3f5; color: #555; border: none; padding: 10px 25px; border-radius: 8px; cursor: pointer; font-size: 1em; font-weight: 500; display: block; margin: 20px auto 0 auto; }
+
+        /* --- Other Pages Styles --- */
+        .form-page-container { padding: 20px; }
+        .form-container { display: flex; flex-direction: column; gap: 15px; }
+        .form-container h2 { text-align: center; color: #009efd; margin-bottom: 25px; font-size: 1.5em; }
+        .form-container input { padding: 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 1em; }
+        .form-container button { background-color: #00b9f5; color: white; padding: 14px; border: none; border-radius: 8px; cursor: pointer; font-size: 1.1em; font-weight: bold; margin-top: 10px; }
+        .form-container .cancel-btn { background-color: #e9ecef; color: #333; font-weight: 500; }
+        
+        /* --- **NEW & UPDATED** SCANNER PAGE STYLES --- */
+        .scan-container { border: 1px solid #eee; border-radius: 12px; padding: 20px; text-align: center; }
+        .scan-controls { margin-top: 15px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+        .scan-controls select, .scan-controls button { padding: 10px 15px; border-radius: 8px; border: 1px solid #ccc; font-size: 1em; max-width: 280px; width: 100%; box-sizing: border-box; }
+        .scan-controls button { background-color: #00b9f5; color: white; border-color: #00b9f5; cursor: pointer; font-weight: bold; }
+        .scan-controls .cancel-btn { background-color: #e9ecef; color: #333; border-color: #ccc;}
+        
+        #qr-reader {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 20px auto 0;
+            background-color: #000;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        /* This keeps the scanner box square */
+        #qr-reader::before {
+            content: '';
+            display: block;
+            padding-top: 100%; 
+        }
+        #qr-reader video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        #qr-reader .scanner-corners {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        /* Creating the corner brackets with pseudo-elements */
+        .scanner-corners::before, .scanner-corners::after {
+            content: '';
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-color: white;
+            border-style: solid;
+        }
+        .scanner-corners::before {
+            top: 20px;
+            left: 20px;
+            border-width: 5px 0 0 5px; /* Top and left borders */
+        }
+        .scanner-corners::after {
+            top: 20px;
+            right: 20px;
+            border-width: 5px 5px 0 0; /* Top and right borders */
+        }
+        #qr-reader .scanner-corners-bottom::before, #qr-reader .scanner-corners-bottom::after {
+            content: '';
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-color: white;
+            border-style: solid;
+        }
+        #qr-reader .scanner-corners-bottom::before {
+            bottom: 20px;
+            left: 20px;
+            border-width: 0 0 5px 5px; /* Bottom and left borders */
+        }
+        #qr-reader .scanner-corners-bottom::after {
+            bottom: 20px;
+            right: 20px;
+            border-width: 0 5px 5px 0; /* Bottom and right borders */
+        }
+        /* --- END OF NEW SCANNER STYLES --- */
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        
+        <!-- Login Page -->
+        <div id="login-page" class="page active">
+            <div class="top-header"><span>Digital Wallet</span><span class="menu-dots">⋮</span></div>
+            <div class="auth-page-container">
+                <div class="auth-form">
+                    <h2>Login to Your Account</h2>
+                    <input type="email" id="login-email" placeholder="Email Address" required>
+                    <input type="password" id="login-password" placeholder="Password" required>
+                    <button id="login-btn" class="login-btn">Login</button>
+                    <p class="switch-form">Don't have an account? <a href="#" onclick="showPage('register-page')">Register here</a></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Register Page -->
+        <div id="register-page" class="page">
+             <div class="top-header"><span>Digital Wallet</span><span class="menu-dots">⋮</span></div>
+             <div class="auth-page-container">
+                <div class="auth-form">
+                    <h2>Create Your Account</h2>
+                    <input type="text" id="reg-name" placeholder="Full Name" required>
+                    <input type="email" id="reg-email" placeholder="Email Address" required>
+                    <input type="tel" id="reg-phone" placeholder="Phone Number" required>
+                    <input type="password" id="reg-password" placeholder="Password" required>
+                    <button id="register-btn" class="login-btn">Register</button>
+                    <p class="switch-form">Already have an account? <a href="#" onclick="showPage('login-page')">Login here</a></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Page -->
+        <div id="dashboard-page" class="page">
+            <div class="top-header"><span>Digital Wallet</span><span class="menu-dots">⋮</span></div>
+            <div class="main-content">
+                <div class="wallet-card">
+                    <h3>Wallet Balance</h3>
+                    <div class="balance-amount" id="dashboard-balance">₹0.00</div>
+                </div>
+                <div class="navigation-menu">
+                    <div class="menu-item active"><i class="fas fa-home icon"></i><span>Dashboard</span></div>
+                    <div class="menu-item" onclick="showPage('send-money-page')"><i class="fas fa-paper-plane icon"></i><span>Send Money</span></div>
+                    <div class="menu-item" onclick="initScanner()"><i class="fas fa-qrcode icon"></i><span>Scan & Pay</span></div>
+                    <div class="menu-item" onclick="showPage('add-money-page')"><i class="fas fa-plus-circle icon"></i><span>Add Money</span></div>
+                    <div class="menu-item" onclick="alert('Profile feature coming soon!')"><i class="fas fa-user icon"></i><span>Profile</span></div>
+                </div>
+                <div class="action-grid">
+                    <div class="action-button" onclick="showPage('send-money-page')"><i class="fas fa-paper-plane icon"></i><span>Send Money</span></div>
+                    <div class="action-button" onclick="initScanner()"><i class="fas fa-qrcode icon"></i><span>Scan & Pay</span></div>
+                    <div class="action-button" onclick="showPage('add-money-page')"><i class="fas fa-plus-circle icon"></i><span>Add Money</span></div>
+                    <div class="action-button" onclick="alert('My QR Code feature coming soon!')"><i class="fas fa-qrcode icon"></i><span>My QR Code</span></div>
+                </div>
+                <div class="transactions-list">
+                    <h3>Recent Transactions</h3>
+                    <div id="transactions-container">
+                        <div class="no-transactions">No transactions found.</div>
+                    </div>
+                </div>
+                <button id="logout-btn" onclick="logoutUser()">Logout</button>
+            </div>
+        </div>
+        
+        <!-- Add Money Page -->
+        <div id="add-money-page" class="page">
+            <div class="top-header"><span>Add Money</span></div>
+            <div class="form-page-container">
+                <div class="form-container">
+                    <h2>Add Money to Wallet</h2>
+                    <input type="number" id="add-amount-input" placeholder="Enter Amount" required>
+                    <button id="proceed-add-money-btn">Proceed to Add Money</button>
+                    <button onclick="showPage('dashboard-page')" class="cancel-btn">Cancel</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Payment Confirmation Page -->
+        <div id="payment-page" class="page">
+            <div class="top-header"><span>Complete Your Payment</span></div>
+            <div class="form-page-container payment-container">
+                <div class="payment-info">
+                    <p>Scan the QR Code to pay</p>
+                    <p>Amount: <strong id="qr-payment-amount">₹0.00</strong></p>
+                    <p>UPI ID: <strong class="upi-id">sonishubh911@ybl</strong></p>
+                </div>
+                <div id="qr-code-container"></div>
+                <div id="payment-timer">05:00</div>
+                <div id="qr-expired-msg" style="display:none; color: red; font-weight: bold; margin-top:20px;">QR Code Expired. Please try again.</div>
+                <div class="form-container" id="txn-form">
+                    <input type="text" id="txn-id-input" placeholder="Enter Transaction ID / UTR" required>
+                    <button id="submit-txn-btn">Submit</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Send Money Page -->
+        <div id="send-money-page" class="page">
+            <div class="top-header"><span>Send Money</span></div>
+             <div class="form-page-container">
+                <div class="form-container">
+                    <h2>Send Money</h2>
+                    <input type="tel" id="send-receiver-phone" placeholder="Receiver's Phone Number" required>
+                    <input type="number" id="send-amount" placeholder="Amount" required>
+                    <button id="send-money-btn">Send Money</button>
+                    <button onclick="showPage('dashboard-page')" class="cancel-btn">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- **UPDATED** SCANNER PAGE HTML -->
+        <div id="scan-pay-page" class="page">
+            <div class="top-header"><span>Scan & Pay</span><span style="font-size: 0.8em; cursor: pointer;" onclick="stopScanning()">Cancel</span></div>
+            <div class="form-page-container">
+                <div class="scan-container">
+                    <h2>Scan QR Code</h2>
+                    
+                    <!-- Placeholder visible before starting camera -->
+                    <div id="qr-placeholder" style="padding: 40px 0;">
+                        <i class="fas fa-qrcode" style="font-size: 4em; color: #ccc;"></i>
+                        <p style="color: #888; margin-top: 15px;">Press "Start Scanning" to open camera</p>
+                    </div>
+
+                    <!-- This div will hold the camera view and is initially hidden -->
+                    <div id="qr-reader" style="display: none;">
+                        <!-- The corner brackets are added here via CSS -->
+                        <div class="scanner-corners"></div>
+                        <div class="scanner-corners-bottom"></div>
+                    </div>
+                    
+                    <div class="scan-controls">
+                        <span>Select Camera</span>
+                        <select id="qr-camera-selector"></select>
+                        <button id="start-scan-btn">Start Scanning</button>
+                        <button id="stop-scan-btn" class="cancel-btn" style="display: none;" onclick="stopScanning()">Stop Scanning</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <script>
+        // Firebase Config and Initialization
+        const firebaseConfig = {
+            apiKey: "AIzaSyCcQMb7lHD_ZvY_dt4e34O0xm5xEnFvqjk",
+            authDomain: "puzzle-ghar.firebaseapp.com",
+            databaseURL: "https://puzzle-ghar-default-rtdb.firebaseio.com",
+            projectId: "puzzle-ghar",
+            storageBucket: "puzzle-ghar.appspot.com",
+            messagingSenderId: "439125519435",
+            appId: "1:439125519435:web:a8b63e8b99a79b265771ce"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+
+        // Global Variables
+        let currentUser = null;
+        const pages = document.querySelectorAll('.page');
+        let amountToAdd = 0;
+        let paymentTimerInterval = null;
+        let qrCodeInstance = null;
+        let html5QrCode = null;
+
+        function showPage(pageId) {
+            if (document.getElementById('scan-pay-page').classList.contains('active') && pageId !== 'scan-pay-page') {
+                stopScanning(false);
+            }
+            pages.forEach(page => page.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+        }
+        
+        function updateUI(userData) {
+             if(userData && typeof userData.balance !== 'undefined') {
+                const balanceFormatted = `₹${parseFloat(userData.balance).toFixed(2)}`;
+                document.getElementById('dashboard-balance').textContent = balanceFormatted;
+             }
+        }
+        
+        function displayTransactions(userId) {
+            const transactionsRef = db.ref(`users/${userId}/transactions`).orderByChild('timestamp').limitToLast(10);
+            const container = document.getElementById('transactions-container');
+            transactionsRef.on('value', (snapshot) => {
+                container.innerHTML = '';
+                if (!snapshot.exists()) {
+                    container.innerHTML = '<div class="no-transactions">No transactions found.</div>';
+                    return;
+                }
+                const transactions = [];
+                snapshot.forEach((child) => { transactions.push(child.val()); });
+                transactions.reverse().forEach((tx) => {
+                    const item = document.createElement('div');
+                    item.className = 'transaction-item';
+                    const date = new Date(tx.timestamp).toLocaleString();
+                    let details = '', amount = '';
+                    if (tx.type === 'added') { details = `<p class="party-name">Money Added</p><p class="date">${date}</p>`; amount = `<span class="transaction-amount credit">+ ₹${tx.amount.toFixed(2)}</span>`; }
+                    else if (tx.type === 'sent') { details = `<p class="party-name">Sent to ${tx.to}</p><p class="date">${date}</p>`; amount = `<span class="transaction-amount debit">- ₹${tx.amount.toFixed(2)}</span>`; }
+                    else if (tx.type === 'received') { details = `<p class="party-name">Received from ${tx.from}</p><p class="date">${date}</p>`; amount = `<span class="transaction-amount credit">+ ₹${tx.amount.toFixed(2)}</span>`; }
+                    item.innerHTML = `<div class="transaction-details">${details}</div>${amount}`;
+                    container.appendChild(item);
+                });
+            });
+        }
+
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                currentUser = user;
+                db.ref('users/' + user.uid).on('value', (snapshot) => {
+                    const userData = snapshot.val();
+                    if (userData) {
+                        updateUI(userData);
+                        displayTransactions(user.uid);
+                        if (!document.querySelector('.page.active') || document.getElementById('login-page').classList.contains('active')) {
+                           showPage('dashboard-page');
+                        }
+                    }
+                });
+            } else {
+                currentUser = null;
+                showPage('login-page');
+            }
+        });
+        
+        // --- **UPDATED** SCANNER LOGIC ---
+        function initScanner() {
+            showPage('scan-pay-page');
+
+            const startBtn = document.getElementById('start-scan-btn');
+            const stopBtn = document.getElementById('stop-scan-btn');
+            const cameraSelector = document.getElementById('qr-camera-selector');
+            const qrPlaceholder = document.getElementById('qr-placeholder');
+            const qrReaderDiv = document.getElementById('qr-reader');
+
+            // This is the key part:
+            // The user must run this code from a server (https://localhost, etc.)
+            // Running from file:/// will cause the "Html5Qrcode is not defined" error
+            try {
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("qr-reader");
+                }
+            } catch (e) {
+                alert("Error initializing scanner. Please ensure you are running this page from a web server (HTTPS) and not a local file.");
+                console.error(e);
+                return;
+            }
+
+            // Reset UI to initial state
+            qrReaderDiv.style.display = 'none';
+            qrPlaceholder.style.display = 'block';
+            startBtn.style.display = 'block';
+            stopBtn.style.display = 'none';
+
+            // Get available cameras and populate the dropdown
+            Html5Qrcode.getCameras().then(devices => {
+                if (devices && devices.length) {
+                    cameraSelector.innerHTML = '';
+                    devices.forEach(device => {
+                        let option = document.createElement('option');
+                        option.value = device.id;
+                        option.innerHTML = device.label || `Camera ${cameraSelector.length + 1}`;
+                        cameraSelector.appendChild(option);
+                    });
+                }
+            }).catch(err => {
+                console.error("Error getting cameras:", err);
+            });
+
+            startBtn.onclick = () => {
+                const cameraId = cameraSelector.value;
+                if (!cameraId) {
+                    alert("No camera selected or found.");
+                    return;
+                }
+                
+                qrPlaceholder.style.display = 'none';
+                qrReaderDiv.style.display = 'block';
+                startBtn.style.display = 'none';
+                stopBtn.style.display = 'block';
+
+                html5QrCode.start(
+                    cameraId, 
+                    { fps: 10, qrbox: (viewfinderWidth, viewfinderHeight) => {
+                        // Make the scanning box responsive and square
+                        const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+                        const qrboxSize = Math.floor(minEdge * 0.7);
+                        return { width: qrboxSize, height: qrboxSize };
+                    }},
+                    (decodedText, decodedResult) => {
+                        stopScanning(false);
+                        alert(`Scanned: ${decodedText}`);
+                        document.getElementById('send-receiver-phone').value = decodedText;
+                        showPage('send-money-page');
+                    },
+                    (errorMessage) => { /* ignore */ }
+                ).catch((err) => {
+                    alert("Error starting camera. Please grant permission and try again.");
+                    console.error("Error starting camera:", err);
+                    stopScanning();
+                });
+            };
+        }
+        
+        function stopScanning(navigate = true) {
+            if (html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop()
+                    .then(ignore => console.log("QR Code scanning stopped."))
+                    .catch(err => console.error("Failed to stop scanning.", err));
+            }
+            document.getElementById('qr-placeholder').style.display = 'block';
+            document.getElementById('qr-reader').style.display = 'none';
+            document.getElementById('start-scan-btn').style.display = 'block';
+            document.getElementById('stop-scan-btn').style.display = 'none';
+
+            if (navigate) {
+                showPage('dashboard-page');
+            }
+        }
+
+        // --- All other functions (register, login, logout, add money, send money) are here ---
+        document.getElementById('register-btn').addEventListener('click',()=>{const n=document.getElementById('reg-name').value,e=document.getElementById('reg-email').value,p=document.getElementById('reg-phone').value,pw=document.getElementById('reg-password').value;if(!n||!e||!p||!pw){alert("Please fill all fields.");return}auth.createUserWithEmailAndPassword(e,pw).then(c=>{db.ref('users/'+c.user.uid).set({name:n,email:e,phone:p,balance:0}).then(()=>alert("Registration successful!"))}).catch(err=>alert("Error: "+err.message))});
+        document.getElementById('login-btn').addEventListener('click',()=>{const e=document.getElementById('login-email').value,p=document.getElementById('login-password').value;auth.signInWithEmailAndPassword(e,p).catch(err=>alert("Error: "+err.message))});
+        function logoutUser(){auth.signOut()}
+        function startPaymentTimer(){let d=300;const t=document.getElementById("payment-timer"),q=document.getElementById("qr-code-container"),f=document.getElementById("txn-form"),e=document.getElementById("qr-expired-msg");clearInterval(paymentTimerInterval);paymentTimerInterval=setInterval(()=>{let m=parseInt(d/60,10),s=parseInt(d%60,10);m=m<10?"0"+m:m;s=s<10?"0"+s:s;t.textContent=m+":"+s;if(--d<0){clearInterval(paymentTimerInterval);t.style.display="none";q.innerHTML="";f.style.display="none";e.style.display="block"}},1e3)}
+        function generatePaymentQR(a){const u="sonishubh911@ybl",p="Digital Wallet",s=`upi://pay?pa=${u}&pn=${p}&am=${a}&cu=INR`,q=document.getElementById("qr-code-container");document.getElementById("qr-payment-amount").textContent=`₹${a.toFixed(2)}`;q.innerHTML="";qrCodeInstance=new QRCode(q,{text:s,width:200,height:200});document.getElementById("payment-timer").style.display="block";document.getElementById("txn-form").style.display="flex";document.getElementById("qr-expired-msg").style.display="none";document.getElementById("txn-id-input").value="";const b=document.getElementById("submit-txn-btn");b.disabled=!1;b.textContent="Submit";startPaymentTimer()}
+        document.getElementById('proceed-add-money-btn').addEventListener('click',()=>{amountToAdd=parseFloat(document.getElementById('add-amount-input').value);if(isNaN(amountToAdd)||amountToAdd<=0){alert("Please enter a valid amount.");return}showPage('payment-page');generatePaymentQR(amountToAdd)});
+        document.getElementById('submit-txn-btn').addEventListener('click',()=>{const t=document.getElementById('txn-id-input').value;if(!t.trim()){alert("Please enter the transaction ID.");return}const b=document.getElementById('submit-txn-btn');b.disabled=!0;b.textContent="Verifying...";setTimeout(()=>{const r=db.ref('users/'+currentUser.uid);r.transaction(c=>{if(c)c.balance=(c.balance||0)+amountToAdd;return c},(e,d)=>{clearInterval(paymentTimerInterval);if(!e&&d){const a=db.ref(`users/${currentUser.uid}/transactions`).push();a.set({type:'added',amount:amountToAdd,timestamp:firebase.database.ServerValue.TIMESTAMP});alert(`₹${amountToAdd.toFixed(2)} added successfully!`);document.getElementById('add-amount-input').value='';showPage('dashboard-page')}else{alert("Failed to add money. Please try again.");b.disabled=!1;b.textContent="Submit"}})},5e3)});
+        document.getElementById('send-money-btn').addEventListener('click',()=>{const r=document.getElementById('send-receiver-phone').value,a=parseFloat(document.getElementById('send-amount').value);if(!r||isNaN(a)||a<=0){alert("Please fill all fields with valid data.");return}db.ref('users').orderByChild('phone').equalTo(r).once('value',s=>{if(!s.exists()){alert("Receiver not found.");return}const i=Object.keys(s.val())[0],d=s.val()[i];if(i===currentUser.uid){alert("You cannot send money to yourself.");return}const u=db.ref('users/'+currentUser.uid);u.once('value').then(n=>{const o=n.val();if(o.balance<a){alert("Insufficient balance.");return}u.child('balance').set(o.balance-a);db.ref('users/'+i).child('balance').set(d.balance+a);const t=db.ref(`users/${currentUser.uid}/transactions`).push();t.set({type:'sent',amount:a,to:d.name,timestamp:firebase.database.ServerValue.TIMESTAMP});const c=db.ref(`users/${i}/transactions`).push();c.set({type:'received',amount:a,from:o.name,timestamp:firebase.database.ServerValue.TIMESTAMP});alert(`Successfully sent ₹${a.toFixed(2)} to ${d.name}`);document.getElementById('send-receiver-phone').value='';document.getElementById('send-amount').value='';showPage('dashboard-page')})})});
+    </script>
+</body>
+</html>
